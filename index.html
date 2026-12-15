@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MacroPad Web Configurator</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">M</div>
+        <div>
+          <h1>MacroPad Web Configurator</h1>
+          <p class="subtitle">Pure WebHID for Mountain MacroPad (<code>3282:0008</code>)</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="statusPill" class="status-pill disconnected">
+          <span class="dot"></span>
+          <span id="statusText">Disconnected</span>
+          <span id="fwBadge" class="fw-badge" hidden></span>
+        </div>
+
+        <button id="btnConnect" class="btn btn-primary">Connect MacroPad</button>
+        <button id="btnSaveFlash" class="btn btn-accent" disabled title="Persist current profile keys & RGB to onboard flash">
+          Save to Flash
+        </button>
+      </div>
+    </header>
+
+    <div id="browserWarning" class="banner banner-warn" hidden>
+      <span><strong>WebHID unavailable:</strong> Open this page in a Chromium browser (Chrome, Edge, or Brave) over HTTPS or <code>localhost</code>.</span>
+    </div>
+
+    <div id="tipBanner" class="banner banner-info">
+      <span><strong>Tip:</strong> Close or stop <em>Mountain Base Camp</em> before connecting so its background service doesn't conflict over USB HID. Key mappings and per-key colors take effect immediately and persist across reboots once you click <strong>Save to Flash</strong>.</span>
+      <button id="btnDismissTip" class="btn-icon" aria-label="Dismiss tip">&times;</button>
+    </div>
+
+    <section class="profile-bar">
+      <div class="profile-tabs" role="tablist" aria-label="Onboard Profiles">
+        <span class="profile-label">Profile</span>
+        <button class="profile-tab active" data-profile="0">1</button>
+        <button class="profile-tab" data-profile="1">2</button>
+        <button class="profile-tab" data-profile="2">3</button>
+        <button class="profile-tab" data-profile="3">4</button>
+        <button class="profile-tab" data-profile="4">5</button>
+      </div>
+
+      <div class="profile-tools">
+        <button id="btnReadColors" class="btn btn-ghost" disabled title="Read per-key RGB colors from device">Read RGB</button>
+        <button id="btnExport" class="btn btn-ghost" title="Download profiles JSON backup">Export JSON</button>
+        <label class="btn btn-ghost file-btn" title="Restore profiles JSON backup">
+          Import JSON
+          <input id="inputImport" type="file" accept="application/json" hidden />
+        </label>
+        <button id="btnResetKeys" class="btn btn-danger-ghost" disabled title="Reset all keys on current profile to factory defaults">Reset Keys</button>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <!-- Physical 2x6 Mountain MacroPad Visualizer -->
+      <section class="pad-stage">
+        <div class="pad-stage-header">
+          <div class="selection-hint">
+            Click a key to edit &middot; <kbd>Ctrl</kbd>/<kbd>Shift</kbd>+Click to multi-select for RGB
+          </div>
+          <div class="selection-actions">
+            <button id="btnSelectAll" class="btn btn-xs btn-ghost">Select All 12</button>
+            <button id="btnSelectSingle" class="btn btn-xs btn-ghost">Clear Multi-Select</button>
+          </div>
+        </div>
+
+        <div class="macropad-chassis">
+          <div class="macropad-bezel">
+            <div id="keyGrid" class="key-grid" role="group" aria-label="Mountain MacroPad Keys"></div>
+          </div>
+          <div class="chassis-footer">
+            <span class="chassis-brand">MOUNTAIN MACROPAD</span>
+            <span id="dirtyBadge" class="dirty-badge" hidden>Unsaved changes &mdash; click Save to Flash</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dual Inspector Cards: Key Mapping & Per-Key Static RGB -->
+      <section class="inspector-grid">
+        <!-- Card 1: Key Mapping -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Key Mapping</h2>
+              <p id="keyMapTargetDesc" class="card-sub">Editing <strong>M1</strong> (Hardware ID 170)</p>
+            </div>
+            <span id="currentBindingPill" class="binding-pill">Unassigned</span>
+          </div>
+
+          <div class="category-tabs" role="tablist">
+            <button class="cat-tab active" data-cat="keyboard">Key / Shortcut</button>
+            <button class="cat-tab" data-cat="fkeys">F13–F24</button>
+            <button class="cat-tab" data-cat="media">Media</button>
+            <button class="cat-tab" data-cat="mouse">Mouse</button>
+            <button class="cat-tab" data-cat="profile">Profile</button>
+            <button class="cat-tab" data-cat="system">OS / Disable</button>
+          </div>
+
+          <!-- Category: Keyboard & Shortcuts -->
+          <div id="panel-keyboard" class="cat-panel">
+            <div class="field-group">
+              <label class="field-label">Quick Capture</label>
+              <button id="btnCaptureKey" class="capture-box" type="button">
+                Click here, then press any key or shortcut on your keyboard...
+              </button>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Modifiers (Optional)</label>
+              <div class="mod-row">
+                <button type="button" class="mod-pill" data-mod="1">Ctrl</button>
+                <button type="button" class="mod-pill" data-mod="2">Shift</button>
+                <button type="button" class="mod-pill" data-mod="4">Alt</button>
+                <button type="button" class="mod-pill" data-mod="8">Win</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="selectKey">Target Key</label>
+              <select id="selectKey" class="select-input"></select>
+            </div>
+
+            <div class="card-actions">
+              <button id="btnApplyKey" class="btn btn-primary" disabled>Apply Mapping</button>
+              <span id="keyApplyPreview" class="preview-text"></span>
+            </div>
+          </div>
+
+          <!-- Quick-Pick Panels -->
+          <div id="panel-fkeys" class="cat-panel" hidden>
+            <div id="grid-fkeys" class="quick-grid"></div>
+          </div>
+          <div id="panel-media" class="cat-panel" hidden>
+            <div id="grid-media" class="quick-grid"></div>
+          </div>
+          <div id="panel-mouse" class="cat-panel" hidden>
+            <div id="grid-mouse" class="quick-grid"></div>
+          </div>
+          <div id="panel-profile" class="cat-panel" hidden>
+            <div id="grid-profile" class="quick-grid"></div>
+          </div>
+          <div id="panel-system" class="cat-panel" hidden>
+            <div id="grid-system" class="quick-grid"></div>
+          </div>
+        </div>
+
+        <!-- Card 2: Per-Key Static RGB -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Per-Key Static RGB</h2>
+              <p id="rgbTargetDesc" class="card-sub">Painting <strong>M1</strong></p>
+            </div>
+            <span id="rgbHexBadge" class="binding-pill">#00A8FF</span>
+          </div>
+
+          <div class="rgb-controls">
+            <div class="color-row">
+              <input id="colorPicker" type="color" value="#00a8ff" aria-label="Key color picker" />
+              <div class="hex-wrap">
+                <label class="field-label" for="colorHex">Hex Color</label>
+                <input id="colorHex" type="text" value="#00A8FF" maxlength="7" spellcheck="false" class="text-input" />
+              </div>
+              <button id="btnKeyOff" class="btn btn-ghost" type="button" title="Turn selected key LED(s) off">LED Off</button>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Quick Swatches</label>
+              <div id="swatchRow" class="swatch-row"></div>
+            </div>
+
+            <div class="field-group">
+              <div class="slider-header">
+                <label class="field-label" for="brightnessSlider">Global Brightness</label>
+                <span id="brightnessVal" class="slider-val">100%</span>
+              </div>
+              <input id="brightnessSlider" type="range" min="0" max="100" value="100" class="range-input" />
+            </div>
+
+            <div class="card-actions">
+              <button id="btnApplyRgb" class="btn btn-primary" disabled>Apply to Selected</button>
+              <button id="btnApplyRgbAll" class="btn btn-ghost" disabled>Fill All 12 Keys</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible HID Packet Debug Log -->
+      <details class="debug-drawer">
+        <summary>
+          <span>HID Packet Log</span>
+          <button id="btnClearLog" class="btn btn-xs btn-ghost" type="button">Clear</button>
+        </summary>
+        <div id="logOutput" class="log-output" aria-live="polite"></div>
+      </details>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

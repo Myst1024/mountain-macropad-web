@@ -1,0 +1,7 @@
+{
+  "name": "mountain-macropad-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure WebHID configurator for Mountain MacroPad (VID 0x3282, PID 0x0008)"
+}
